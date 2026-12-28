@@ -257,6 +257,11 @@ test('local editor keeps drafts private, validates requests and builds the exact
     }
     // Exercise the approved source separately from the legacy private draft above.
     const approved=JSON.parse(sourceBefore);
+    const archive=approved.sections.find(section=>section.type==='archive');
+    const pastTitle=fromPlainText('A past title');
+    pastTitle.blocks[0].runs[0].italic=true;
+    archive.books=[{id:'b1',title:'Original',month:'2026-11',coverImage:coverUpload.data.path,coverWidth:773,coverHeight:1200,visible:true,patreonUrl:'https://www.patreon.com/collection/123'}];
+    assert.ok(setCanvasRichText(approved,archive.id,'book.b1.title','A past title',pastTitle));
     const description={blocks:[{type:'paragraph',runs:[{text:'A description written by Olga.',bold:true}]},{type:'bullet',runs:[{text:'A detail to look for.',italic:true}]}]};
     assert.equal(setCanvasRichText(approved,'opening','book.description',plainText(description),description),true);
     const benefits={blocks:[{type:'paragraph',runs:[{text:'This month, members receive:',bold:true}]},{type:'number',runs:[{text:'The first weekly video.',italic:true}]},{type:'number',runs:[{text:'The second weekly video.'}]}]};
@@ -267,6 +272,16 @@ test('local editor keeps drafts private, validates requests and builds the exact
     const approvedPreview=await api('/api/preview',{revision});
     assert.equal(approvedPreview.status,200,JSON.stringify(approvedPreview.data));
     const approvedHtml=await (await fetch(approvedPreview.data.preview.url)).text();
+    const archiveHtml=approvedHtml.match(/<section id="past-reads"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+    assert.ok(archiveHtml?.includes('<em>A past title</em>') && archiveHtml.includes('November 2026'));
+    assert.ok(archiveHtml.includes('href="https://www.patreon.com/collection/123" target="_blank" rel="noopener"'));
+    assert.ok(!archiveHtml.includes('data-book-open') && !archiveHtml.includes('USD'));
+    assert.ok(archiveHtml.includes(coverUpload.data.path));
+    assert.equal((await fetch(new URL(coverUpload.data.path,approvedPreview.data.preview.url))).status,200);
+    assert.doesNotMatch(approvedHtml,/href="\/past-reads\/"/);
+    const singleBookPage=await fetch(new URL('/past-reads/',approvedPreview.data.preview.url));
+    assert.equal(singleBookPage.status,200);
+    assert.match(await singleBookPage.text(),/<em>A past title<\/em>/);
     assert.match(approvedHtml,/<p>Membership fee: \$15 USD per month<\/p>/);
     assert.match(approvedHtml,/<strong>We’ll explore the author/);
     assert.ok(approvedHtml.includes('<strong>A description written by Olga.</strong>') && approvedHtml.includes('<ul><li><em>A detail to look for.</em></li></ul>'));
@@ -280,6 +295,7 @@ test('local editor keeps drafts private, validates requests and builds the exact
     const approvedCanvas=await api('/api/canvas',{sequence:50,generation:50,content:approved});
     assert.equal(approvedCanvas.status,200,JSON.stringify(approvedCanvas.data));
     const approvedCanvasHtml=await (await fetch(approvedCanvas.data.url)).text();
+    assert.ok(approvedCanvasHtml.includes('data-edit-field="book.b1.title"') && approvedCanvasHtml.includes('<em>A past title</em>'));
     assert.match(approvedCanvasHtml,/data-edit-id="opening" data-edit-field="book.description" data-rich-text="block"/);
     for(const field of ['signupHeading','signupBenefits','waitlistNote'])assert.ok(approvedCanvasHtml.includes(`data-edit-field="${field}"`));
     assert.match(approvedCanvasHtml,/data-edit-id="membership" data-edit-field="lead"/);
@@ -290,6 +306,59 @@ test('local editor keeps drafts private, validates requests and builds the exact
     const patreonHtml=await (await fetch(patreonCanvas.data.url)).text();
     assert.equal(patreonHtml.includes('class="waitlist-note'),false,'The waitlist note stays out of Patreon mode.');
     assert.deepEqual(joinDestinations(patreonHtml),Array(2).fill(approved.patreonUrl));
+    // A hidden entry must not count toward the three books shown on the homepage.
+    const library=structuredClone(approved);
+    const shelf=library.sections.find(section=>section.type==='archive');
+    const [oldest]=shelf.books;
+    const pastBook=(id,title,month)=>({
+      ...oldest,id:'b'+id,title,month,coverImage:'/images/dead-souls-vintage-cover.jpg',
+      patreonUrl:'https://www.patreon.com/collection/'+id,
+    });
+    const december=pastBook(124,'December title','2026-12');
+    const january=pastBook(125,'January title','2027-01');
+    const february=pastBook(126,'February title','2027-02');
+    const hidden={...pastBook(127,'Unreleased title','2027-03'),visible:false,coverImage:stagedPath,coverWidth:2500,coverHeight:1000};
+    shelf.books=[oldest,hidden,january,december];
+    const collections=html=>Array.from(html.matchAll(/href="https:\/\/www\.patreon\.com\/collection\/(\d+)"/g),match=>match[1]);
+    for(const count of [3,4]){
+      if(count===4)shelf.books.push(february);
+      const librarySaved=await api('/api/save',{content:library,revision});
+      assert.equal(librarySaved.status,200,JSON.stringify(librarySaved.data));
+      revision=librarySaved.data.revision;
+      const preview=await api('/api/preview',{revision});
+      assert.equal(preview.status,200,JSON.stringify(preview.data));
+      const home=await (await fetch(preview.data.preview.url)).text();
+      const excerpt=home.match(/<section id="past-reads"[^>]*>([\s\S]*?)<\/section>/)?.[1];
+      assert.ok(excerpt);
+      const page=await fetch(new URL('/past-reads/',preview.data.preview.url));
+      assert.equal(page.status,200);
+      const full=await page.text();
+      const ordered=count===4?['126','125','124','123']:['125','124','123'];
+      assert.deepEqual(collections(excerpt),ordered.slice(0,3));
+      assert.deepEqual(collections(full),ordered);
+      for(const html of [excerpt,full]){
+        assert.doesNotMatch(html,/Unreleased title|data-book-open|USD|\$\d/);
+        assert.ok(!html.includes(stagedPath));
+      }
+      assert.match(full,/<em>A past title<\/em>/);
+      assert.ok(full.includes(`src="${coverUpload.data.path}"`));
+      assert.equal((await fetch(new URL(coverUpload.data.path,page.url))).status,200);
+      assert.equal((await fetch(new URL(stagedPath,page.url))).status,404);
+      if(count===3){
+        assert.doesNotMatch(home,/href="\/past-reads\/"|View all past reads/);
+      }else{
+        assert.match(excerpt,/<a\b[^>]*href="\/past-reads\/"[^>]*>[\s\S]*?View all past reads/);
+        assert.doesNotMatch(excerpt,/A past title/);
+        assert.ok(!excerpt.includes(coverUpload.data.path));
+        const editing=await api('/api/canvas',{sequence:1,generation:1,content:library});
+        assert.equal(editing.status,200,JSON.stringify(editing.data));
+        const canvas=await (await fetch(editing.data.url)).text();
+        assert.match(canvas,/data-edit-field="pastReadsAll"/);
+        assert.match(canvas,/<details data-older-books[^>]*>[\s\S]*?data-edit-field="book.b1.title"/);
+        assert.doesNotMatch(canvas,/Unreleased title/);
+        assert.doesNotMatch(home+full,/<details\b[^>]*data-older-books|Edit older books/);
+      }
+    }
     const customMembership=structuredClone(approved);
     Object.assign(customMembership.sections.find(section=>section.id==='membership'),{buttonLabel:'Ask about joining',buttonUrl:'mailto:olga@ruslitiki.com',buttonKind:'text'});
     const customSaved=await api('/api/save',{content:customMembership,revision});

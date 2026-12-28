@@ -30,6 +30,7 @@
   }
   function select(id,field,notify=true){
     selected=id;
+    if(id)notice.hidden=true;
     if(id)document.body.removeAttribute('data-canvas-browsing');
     for(const block of blocks())block.toggleAttribute('data-canvas-selected',block.dataset.blockId===id);
     const block=selectedBlock();
@@ -37,6 +38,7 @@
       label.textContent=id==='opening'?'Introduction & book':block.dataset.blockLabel;
       const position=blocks().indexOf(block);up.disabled=position===0;down.disabled=position===blocks().length-1;
       for(const button of [duplicate,hide,remove])button.hidden=id==='opening';
+      if(block.classList.contains('block-archive'))duplicate.hidden=true;
     }
     positionTools();if(notify)send('select',{id,field});
   }
@@ -84,6 +86,7 @@
     if(event.target.closest('#canvas-tools,#canvas-add-end,#canvas-rich-tools'))return;
     const link=event.target.closest('a');if(link)event.preventDefault();
     if(locked)return;
+    if(event.target.closest('[data-older-books] > summary')){finishEditing();return;}
     const date=event.target.closest('[data-edit-date]');
     if(date){finishEditing();send('select',{id:'opening',field:date.dataset.editDate});send('options',{id:'opening',field:date.dataset.editDate});return;}
     const field=event.target.closest('[data-edit-field]');if(field){if(field.closest('summary'))event.preventDefault();beginEditing(field);return;}
@@ -100,6 +103,11 @@
     }
     finishEditing();
     const block=event.target.closest('[data-block-id]');
+    const book=event.target.closest('[data-edit-book]');
+    if(book && block){
+      select(block.dataset.blockId,'book.'+book.dataset.editBook+'.title');
+      return;
+    }
     if(block)select(block.dataset.blockId);
     if(event.target.closest('[data-select-image],[data-select-video]'))send('options',{id:block?.dataset.blockId,field:event.target.closest('[data-select-video]')?'videoUrl':'image'});
     else if(!block && event.target.closest('[data-edit-region]'))send('select',{id:'brand',field:({'club-instagram':'instagramUrl','host-instagram':'hostInstagramUrl'})[event.target.closest('[data-edit-region]').dataset.editRegion]});
@@ -148,6 +156,8 @@
       if(editing || awaitingEditAck){pendingRender=request;return;}
       const page=parsed.getElementById('canvas-content');if(!page)throw new Error('The page could not refresh.');
       const scroll=scrollY;
+      const olderBooks=page.querySelector('[data-older-books]');
+      if(olderBooks)olderBooks.open=!!document.querySelector('[data-older-books][open]');
       document.getElementById('canvas-content').replaceWith(document.adoptNode(page));
       document.documentElement.style.cssText=parsed.documentElement.style.cssText;
       document.documentElement.dataset.buttonStyle=parsed.documentElement.dataset.buttonStyle;
@@ -165,11 +175,23 @@
       if(pendingRender)refresh();
     }
     if(data.type==='refresh' && Number.isSafeInteger(data.sequence) && data.sequence>=sequence){pendingRender=data;refresh();}
-    if(data.type==='select'){select(data.id,null,false);selectedBlock()?.scrollIntoView({block:'nearest',behavior:'instant'});}
+    if(data.type==='select'){
+      const block=blocks().find(item=>item.dataset.blockId===data.id);
+      // The Past reads panel has its own controls. Keep the covers clear until
+      // someone selects the section on the page.
+      const archive=block?.classList.contains('block-archive');
+      select(archive?null:data.id,null,false);
+      if(archive)notice.hidden=true;
+      block?.scrollIntoView({block:archive?'start':'nearest',behavior:'instant'});
+    }
     if(data.type==='edit-field' && !locked){
       if(data.field==='book.description')document.querySelector('ruslitiki-book-preview')?.showDescription?.();
       const field=[...document.querySelectorAll('[data-edit-id][data-edit-field]')].find(node=>node.dataset.editId===data.id && node.dataset.editField===data.field);
-      if(field){field.scrollIntoView({block:'center',behavior:'instant'});beginEditing(field);}
+      if(field){
+        const olderBooks=field.closest('[data-older-books]');
+        if(olderBooks)olderBooks.open=true;
+        field.scrollIntoView({block:'center',behavior:'instant'});beginEditing(field);
+      }
     }
     if(data.type==='flush'){finishEditing();send('flushed',{requestId:data.requestId});}
     if(data.type==='lock'){locked=data.locked===true;if(locked)finishEditing();document.body.toggleAttribute('data-canvas-locked',locked);positionTools();}

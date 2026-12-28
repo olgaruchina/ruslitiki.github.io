@@ -11,6 +11,8 @@ export const LABEL_FIELDS = Object.freeze({
   membership: {default:'Membership',title:'Signup price label',max:80,group:'Dates and membership'},
   waitlistCta: {default:'Join the waitlist',title:'Waitlist button',max:70,group:'Dates and membership'},
   patreonCta: {default:'Join on Patreon',title:'Patreon button',max:70,group:'Dates and membership'},
+  pastReadCta: {default:'Buy on Patreon',title:'Past reads purchase link',max:70,group:'Past reads'},
+  pastReadsAll: {default:'View all past reads',title:'Full archive link',max:70,group:'Past reads'},
   statusComingSoon: {default:'Coming soon',title:'Coming soon status',max:80,group:'Dates and membership'},
   statusMembershipOpen: {default:'Membership is open',title:'Membership open status',max:80,group:'Dates and membership'},
   statusReading: {default:'Reading together',title:'Reading status',max:80,group:'Dates and membership'},

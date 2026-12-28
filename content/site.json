@@ -4,8 +4,8 @@
   "joinMode": "waitlist",
   "description": "Educational Book Club on Russian Literature with Olga Ruchina",
   "introduction": "",
-  "openingDate": "2026-11-29",
-  "readingDate": "2026-12-01",
+  "openingDate": "2026-12-30",
+  "readingDate": "2027-01-04",
   "membershipPrice": "$15 USD / month",
   "waitlistUrl": "https://docs.google.com/forms/d/e/1FAIpQLScbILxeZ4MsRmY1j3cjs4xb7IHHTZ8JVqLj2ReB1a2jeK31oQ/viewform",
   "patreonUrl": "https://www.patreon.com/c/books_olgaruchina/membership",
@@ -14,14 +14,14 @@
   "logo": "/images/ruslitiki-original.png",
   "logoPresentation": "original-banner",
   "book": {
-    "title": "A Hero of Our Time ",
-    "author": "Mikhail Lermontov",
-    "note": "The Caucasus, Love, Destiny",
+    "title": "Fathers and Sons",
+    "author": "Ivan Turgenev",
+    "note": "Generation gap, Nihilism, Love",
     "showArtwork": true,
-    "coverImage": "/images/logo-6699d0f9-620d-4f14-8967-1946fa87d1a8.jpg",
-    "coverWidth": 970,
-    "coverHeight": 1500,
-    "description": "Grigory Pechorin, a young, intelligent but cynical Russian officer serving in the Caucasus.\n\nBored with life and unable to find meaning or happiness, he manipulates people, plays with women's feelings and destroys relationships, often simply for entertainment."
+    "coverImage": "/images/logo-386b411b-2cc4-4093-b48e-4a51e6dc8da1.jpg",
+    "coverWidth": 658,
+    "coverHeight": 1000,
+    "description": "The story follows two young men, Arkady Kirsanov and his friend Bazarov, who return to the countryside after university.\n\nBazarov is a nihilist: he rejects traditional beliefs, religion, authority, and old social values. He believes people should question everything rather than blindly follow tradition.\n\nIs he right? Or something will question his opnions?"
   },
   "sections": [
     {
@@ -201,11 +201,57 @@
       "buttonUrl": "https://www.instagram.com/ruslitiki/",
       "buttonKind": "primary",
       "anchor": "contact-us-on-instagram"
+    },
+    {
+      "id": "past-reads",
+      "anchor": "past-reads",
+      "type": "archive",
+      "heading": "Past reads",
+      "navLabel": "Past reads",
+      "body": "Missed a book? Get all the videos and posts for that month with a single purchase on Patreon.",
+      "visible": true,
+      "width": "full",
+      "align": "left",
+      "tone": "plain",
+      "layout": "single",
+      "divider": "line",
+      "books": [
+        {
+          "id": "b202612",
+          "title": "A Hero of Our Time",
+          "month": "2026-12",
+          "coverImage": "/images/logo-6699d0f9-620d-4f14-8967-1946fa87d1a8.jpg",
+          "coverWidth": 970,
+          "coverHeight": 1500,
+          "patreonUrl": "https://www.patreon.com/collection/2519162",
+          "visible": true
+        },
+        {
+          "id": "b202611",
+          "title": "Dead Souls",
+          "month": "2026-11",
+          "coverImage": "/images/dead-souls-vintage-cover.jpg",
+          "coverWidth": 773,
+          "coverHeight": 1200,
+          "patreonUrl": "https://www.patreon.com/collection/2462550",
+          "visible": true
+        },
+        {
+          "id": "b202610",
+          "title": "Eugene Onegin",
+          "month": "2026-10",
+          "coverImage": "/images/eugene-onegin-penguin.jpg",
+          "coverWidth": 650,
+          "coverHeight": 1000,
+          "patreonUrl": "https://www.patreon.com/collection/2345124",
+          "visible": true
+        }
+      ]
     }
   ],
   "seo": {
-    "title": "Ruslitiki | Online Russian Literature Book Club",
-    "description": "Read Russian classics with Olga Ruchina. Explore the context, characters and translations. Join the Ruslitiki waitlist; reading begins 1 October 2026."
+    "title": "Ruslitiki | Educational Russian Literature Book Club",
+    "description": "Read Russian classics with Olga. Explore the context, characters and translations. One book a month."
   },
   "design": {
     "logoSize": "small",
@@ -216,6 +262,7 @@
       "meet-ruslitiki",
       "how-the-club-works",
       "membership",
+      "past-reads",
       "faq",
       "faq-who-is-it-for",
       "faq-read-in-translation",
@@ -231,8 +278,8 @@
   },
   "hostInstagramUrl": "https://www.instagram.com/books_olgaruchina/",
   "labels": {
-    "bookLabel": "December read",
-    "firstBookNav": "November's Book"
+    "bookLabel": "January read",
+    "firstBookNav": "January's Book"
   },
   "richText": {
     "how-the-club-works:body": {
@@ -606,7 +653,8 @@
           "type": "bullet",
           "runs": [
             {
-              "text": "📹 Video: What you should know before starting A Hero of Our Time"
+              "text": "What you'll get if you join Ruslitiki in January:",
+              "bold": true
             }
           ]
         },
@@ -614,7 +662,7 @@
           "type": "bullet",
           "runs": [
             {
-              "text": "📹 Video: Historical and Cultural contexts"
+              "text": "📹 Video: What You Should Know Before Starting Fathers and Sons"
             }
           ]
         },
@@ -622,7 +670,7 @@
           "type": "bullet",
           "runs": [
             {
-              "text": "📹 Video: Women, Marriage and Reputation in 19th-Century Russia"
+              "text": "📹 Video:Russia in the 1860s: A Country Between Two Worlds"
             }
           ]
         },
@@ -630,7 +678,7 @@
           "type": "bullet",
           "runs": [
             {
-              "text": "📹 Bonus Read: What Does Pechorin Hides in Princess Ligovskaya"
+              "text": "📹 Video: Ivan Turgenev: The Most European Russian Writer"
             }
           ]
         },
@@ -638,14 +686,52 @@
           "type": "bullet",
           "runs": [
             {
-              "text": "A live discussion with fellow Ruslitiki on December 19. It’s a guided discussion, recording will be provided."
+              "text": "📹 Video: The Birth of Russian Nihilism"
+            }
+          ]
+        },
+        {
+          "type": "bullet",
+          "runs": [
+            {
+              "text": "📹 Bonus Video: The Power of Literature: Turgenev's Faust"
+            }
+          ]
+        },
+        {
+          "type": "bullet",
+          "runs": [
+            {
+              "text": "A live discussion with fellow Ruslitiki on January 30. It’s a guided discussion, recording will be provided."
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "runs": [
+            {
+              "text": "JOIN THE WAITLIST FOR JANUARY",
+              "bold": true
+            }
+          ]
+        }
+      ]
+    },
+    "opening:signupHeading": {
+      "blocks": [
+        {
+          "type": "paragraph",
+          "runs": [
+            {
+              "text": "WE ARE CLOSED FOR DECEMBER!",
+              "bold": true
             }
           ]
         }
       ]
     }
   },
-  "signupHeading": "What you'll get if you join Ruslitiki in December",
-  "signupBenefits": "📹 Video: What you should know before starting A Hero of Our Time\n📹 Video: Historical and Cultural contexts\n📹 Video: Women, Marriage and Reputation in 19th-Century Russia\n📹 Bonus Read: What Does Pechorin Hides in Princess Ligovskaya\nA live discussion with fellow Ruslitiki on December 19. It’s a guided discussion, recording will be provided.",
+  "signupHeading": "WE ARE CLOSED FOR DECEMBER!",
+  "signupBenefits": "What you'll get if you join Ruslitiki in January:\n📹 Video: What You Should Know Before Starting Fathers and Sons\n📹 Video:Russia in the 1860s: A Country Between Two Worlds\n📹 Video: Ivan Turgenev: The Most European Russian Writer\n📹 Video: The Birth of Russian Nihilism\n📹 Bonus Video: The Power of Literature: Turgenev's Faust\nA live discussion with fellow Ruslitiki on January 30. It’s a guided discussion, recording will be provided.\nJOIN THE WAITLIST FOR JANUARY",
   "waitlistNote": "If you join the waitlist, you will receive an email with the link to join the book club as soon as the book club is open for that month."
 }

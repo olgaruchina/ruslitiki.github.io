@@ -2,6 +2,7 @@
 import SectionImage from './SectionImage.astro';
 import SectionButton from './SectionButton.astro';
 import SectionVideo from './SectionVideo.astro';
+import PastReads from './PastReads.astro';
 import BookImprint from './BookImprint.astro';
 import RichText from './RichText.astro';
 import { ctaFor, joinModeFor } from '../lib/content.mjs';
@@ -24,7 +25,8 @@ const hasButton=section.type==='button' || !!section.buttonLabel || !!section.bu
     <RichText {...rich('heading')} as="h2" data-placeholder="Video heading" />
     {(section.body || visualEditing) && <RichText {...rich('body')} as="div" mode="block" class="block-copy" data-placeholder="Optional introduction" />}
     <SectionVideo section={section} visualEditing={visualEditing} />
-  </> : section.type==='image' ? <div class:list={['image-block',`image-${imageLayout}`]}>
+  </> : section.type==='archive' ? <PastReads content={content} section={section} visualEditing={visualEditing} />
+    : section.type==='image' ? <div class:list={['image-block',`image-${imageLayout}`]}>
     {imageLayout!=='right' && <SectionImage content={content} section={section} visualEditing={visualEditing} />}
     <div><RichText {...rich('heading')} as="h2" data-placeholder="Heading" />{(section.body || visualEditing) && <RichText {...rich('body')} as="div" mode="block" class="block-copy" data-placeholder="Optional text" />}</div>
     {imageLayout==='right' && <SectionImage content={content} section={section} visualEditing={visualEditing} />}

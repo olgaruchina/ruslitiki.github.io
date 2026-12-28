@@ -7,7 +7,7 @@ import { readContent, validateContent, selectedImagePaths } from '../src/lib/con
 import { atomicJson, json, digest, fileMap, rendererDigest, checkRevision, saveDraft, savePublication, safeImage } from './studio-store.mjs';
 import { run, publishRelease, validatePublishing, verifyArtifact, checkPublishingConnection, EDITOR_PUBLISHING } from './publish-release.mjs';
 import { createCanvasService } from './studio-canvas.mjs';
-import { applyContactUpdate } from './studio-updates.mjs';
+import { applyContactUpdate, applyArchiveUpdate } from './studio-updates.mjs';
 
 const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const STORAGE=path.join(ROOT,'.studio');
@@ -21,7 +21,7 @@ let busy=false;
 let message='Your changes stay private until you publish.';
 let preview=null;
 let publication=null;
-let contactUpdateReady=Promise.resolve();
+let updatesReady=Promise.resolve();
 
 await fs.mkdir(STORAGE,{recursive:true,mode:0o700});
 try {await fs.access(path.join(STORAGE,'draft.json'));} catch {await atomicJson(path.join(STORAGE,'draft.json'),readContent(path.join(ROOT,'content/site.json')));}
@@ -109,7 +109,7 @@ try{
 
 const server=http.createServer(async(req,res)=>{
   try{
-    await contactUpdateReady;
+    await updatesReady;
     if(req.headers.host!==`127.0.0.1:${PORT}` || (req.headers.origin && req.headers.origin!==ORIGIN)){send(res,403,{error:'Open this editor directly on this laptop.'});return;}
     const url=new URL(req.url,ORIGIN);
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -177,7 +177,7 @@ const server=http.createServer(async(req,res)=>{
       const html=(await fs.readFile(path.join(UI,'index.html'),'utf8')).replace('STUDIO_TOKEN',TOKEN);
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});res.end(html);return;
     }
-    if(['/design.mjs','/anchors.mjs','/labels.mjs','/rich-fields.mjs','/rich-text.mjs','/opening.mjs'].includes(url.pathname)){
+    if(['/design.mjs','/anchors.mjs','/labels.mjs','/rich-fields.mjs','/rich-text.mjs','/opening.mjs','/past-reads.mjs'].includes(url.pathname)){
       res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8','Cache-Control':'no-store'});
       res.end(await fs.readFile(path.join(ROOT,'src/lib',url.pathname.slice(1))));return;
     }
@@ -198,11 +198,14 @@ server.on('error',error=>{console.error(error.code==='EADDRINUSE' ? `The editor 
 server.listen(PORT,'127.0.0.1',()=>{
   // Only migrate after binding succeeds: a second launch must not change the
   // saved draft underneath an editor that is already running on this port.
-  contactUpdateReady=(async()=>{
+  updatesReady=(async()=>{
     try{
-      const update=await applyContactUpdate(STORAGE,readContent(path.join(ROOT,'content/site.json')));
+      const source=readContent(path.join(ROOT,'content/site.json'));
+      const update=await applyContactUpdate(STORAGE,source);
       if(update.changed)message='Contact information updated. Your other edits are preserved; review a fresh preview before publishing.';
-    }catch(error){message=`The contact update could not finish: ${error.message}`;}
+      const archive=await applyArchiveUpdate(STORAGE,source);
+      if(archive.changed)message='Past reads added. Review your draft before publishing.';
+    }catch(error){message=`The editor update could not finish: ${error.message}`;}
     console.log(`Ruslitiki Studio: ${ORIGIN}\nPrivate drafts stay on this laptop. Keep this window open while editing.`);
   })();
 });

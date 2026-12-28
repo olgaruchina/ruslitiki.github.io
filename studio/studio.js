@@ -2,6 +2,8 @@ import { DESIGN_DEFAULTS, DESIGN_OPTIONS, PALETTES, SECTION_OPTIONS, SECTION_TYP
 import { insertSection, moveSectionBefore, setCanvasText, editableField } from '/canvas-model.mjs';
 import { LABEL_FIELDS } from '/labels.mjs';
 import { VisualCanvas } from '/visual-canvas.js';
+import { addPastBook, bookTitleField } from '/past-reads.mjs';
+import { renderPastBooks } from '/past-reads.js';
 import { setCanvasRichText, pruneRichText, copyRichSection, richMode } from '/rich-fields.mjs';
 import { plainText, validateRichText } from '/rich-text.mjs';
 import { materializeSectionAnchors, sectionAnchors, publicSectionAnchors, hasHowItWorksVideoBookmark } from '/anchors.mjs';
@@ -20,6 +22,13 @@ const get=(object,key)=>key.split('.').reduce((value,part)=>value[part],object);
 const set=(object,key,value)=>{const parts=key.split('.');const last=parts.pop();parts.reduce((item,part)=>item[part],object)[last]=value;};
 function failure(error){
   $('#error').textContent=error.message;$('#error').hidden=false;
+  const pastIndex=error.message.match(/^Past read (\d+)\b/m)?.[1];
+  const book=pastIndex && archiveBlock()?.books[Number(pastIndex)-1];
+  if(book){
+    openPastBook(book);
+    $('#past-status').textContent=error.message.split('\n').filter(line=>line.startsWith('Past read '+pastIndex+':') || line.startsWith('Past read '+pastIndex+' ')).join(' ');
+    return;
+  }
   const number=error.message.match(/^Section (\d+)\b/m)?.[1];
   const section=number && draft?.sections?.[Number(number)-1];
   const panel=section && document.getElementById('edit-'+section.id);
@@ -58,6 +67,7 @@ function renderBookCover(){
 }
 function changed(historyGroup=null,{deferCanvas=false}={}){
   pruneRichText(draft);
+  $('#past-status').textContent='';
   const snapshot=JSON.stringify(draft);
   if(lastSnapshot && snapshot!==lastSnapshot){if(!historyGroup || historyGroup!==lastHistoryGroup){past.push(JSON.parse(lastSnapshot));if(past.length>40)past.shift();}future=[];}
   lastHistoryGroup=historyGroup;
@@ -69,7 +79,7 @@ async function historyMove(from,to){
   try{await canvas.flush();}catch(error){failure(error);return;}
   if(working || state?.busy || !from.length)return;
   to.push(structuredClone(draft));draft=from.pop();lastSnapshot=JSON.stringify(draft);
-  lastHistoryGroup=null;dirty=lastSnapshot!==JSON.stringify(editableContent(state.content));$('#error').hidden=true;renderFields();update();canvas.schedule(draft);
+  lastHistoryGroup=null;dirty=lastSnapshot!==JSON.stringify(editableContent(state.content));$('#error').hidden=true;$('#past-status').textContent='';renderFields();update();canvas.schedule(draft);
 }
 $('#undo').addEventListener('click',()=>historyMove(past,future));
 $('#redo').addEventListener('click',()=>historyMove(future,past));
@@ -200,14 +210,7 @@ $('#original-logo').addEventListener('click',()=>{draft.logo='/images/ruslitiki-
 $('#book-cover-upload').addEventListener('change',event=>{
   const file=event.target.files[0];if(!file)return;
   operation(async()=>{
-    if(file.size>2*1024*1024)throw new Error('Choose an image smaller than 2 MB.');
-    let bitmap;
-    try{bitmap=await createImageBitmap(file);}catch{throw new Error('This image could not be opened. Choose a PNG, JPEG or WebP.');}
-    const width=bitmap.width,height=bitmap.height;bitmap.close();
-    if(width>12000 || height>12000)throw new Error('Choose an image no larger than 12,000 pixels on either side.');
-    const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(new Error('The image could not be read.'));reader.readAsDataURL(file);});
-    const result=await request('/api/upload',{base64});
-    Object.assign(draft.book,{coverImage:result.path,coverWidth:width,coverHeight:height,showArtwork:true});
+    Object.assign(draft.book,await uploadCover(file),{showArtwork:true});
     changed();renderFields();$('#book-cover-status').textContent='Cover added. Save and prepare a preview to see it on the website.';
   });
 });
@@ -260,6 +263,7 @@ function buildDesignControls(){
     const hexLabel=element('label',label+' hex');hexLabel.className='hex-label';const hex=element('input');hex.name='design.'+key;hex.maxLength=7;hex.spellcheck=false;hex.autocomplete='off';hexLabel.append(hex);group.append(swatchLabel,hexLabel);$('#colour-controls').append(group);
   }
   for(const [type,label] of Object.entries(SECTION_TYPES)){
+    if(type==='archive')continue; // Past reads has its own tab and one shared book list.
     const button=element('button','Add '+label.toLowerCase());button.type='button';button.dataset.addType=type;
     button.addEventListener('click',()=>addSection(type));$('#add-block-controls').append(button);
     const tile=element('button',label);tile.type='button';tile.draggable=true;tile.title='Drag onto the page, or click to add';
@@ -319,6 +323,11 @@ function selectSection(id,field,{focus=false}={}){
     if(focus)input.focus({preventScroll:true});
   };
   const namedInput=name=>[...$('#editor').querySelectorAll('[name]')].find(input=>input.name===name);
+  if(archiveBlock()?.id===id && field?.startsWith('book.')){
+    const book=archiveBlock().books.find(item=>bookTitleField(item)===field);
+    if(book)openPastBook(book);
+    return;
+  }
   if(id==='labels'){
     activateTab($('#tab-labels'));
     if(Object.hasOwn(LABEL_FIELDS,field))focusInput(namedInput('labels.'+field));
@@ -345,7 +354,7 @@ function selectSection(id,field,{focus=false}={}){
   if(field)focusInput([...card.querySelectorAll('[data-section-field]')].find(input=>input.dataset.sectionField===field));
 }
 function duplicateSection(id){
-  const section=draft.sections.find(item=>item.id===id);if(!section || draft.sections.length>=MAX_SECTIONS)return;
+  const section=draft.sections.find(item=>item.id===id);if(!section || section.type==='archive' || draft.sections.length>=MAX_SECTIONS)return;
   const copy=structuredClone(section);copy.id='section-'+crypto.randomUUID();delete copy.anchor;draft.sections.push(copy);
   if(copy.heading?.trim() || copy.buttonLabel?.trim())copy.anchor=sectionAnchors(draft.sections).get(copy.id);
   copyRichSection(draft,id,copy.id);draft.design.blockOrder.splice(draft.design.blockOrder.indexOf(id)+1,0,copy.id);activeBlockId=copy.id;changed();renderSections();
@@ -390,17 +399,69 @@ function moveBlock(id,position){
   order.splice(from,1);order.splice(position,0,id);changed();renderSections();
   const row=document.getElementById('order-'+id);row.focus();$('#block-status').textContent=`Moved to position ${position+1}.`;
 }
-async function uploadBlockImage(file,section){
+async function uploadCover(file){
   if(file.size>2*1024*1024)throw new Error('Choose an image smaller than 2 MB.');
   let bitmap;
   try{bitmap=await createImageBitmap(file);}catch{throw new Error('This image could not be opened. Choose a PNG, JPEG or WebP.');}
   const width=bitmap.width,height=bitmap.height;bitmap.close();
   if(width>12000 || height>12000)throw new Error('Choose an image no larger than 12,000 pixels on either side.');
   const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(new Error('The image could not be read.'));reader.readAsDataURL(file);});
-  const result=await request('/api/upload',{base64});Object.assign(section,{image:result.path,imageWidth:width,imageHeight:height});changed();
+  const result=await request('/api/upload',{base64});
+  return {coverImage:result.path,coverWidth:width,coverHeight:height};
+}
+async function uploadBlockImage(file,section){
+  const cover=await uploadCover(file);
+  Object.assign(section,{image:cover.coverImage,imageWidth:cover.coverWidth,imageHeight:cover.coverHeight});changed();
+}
+const archiveBlock=()=>draft?.sections.find(section=>section.type==='archive');
+function openPastBook(book){
+  activateTab($('#tab-past'));
+  const card=document.getElementById('past-'+book.id);
+  card.open=true;card.scrollIntoView({block:'nearest'});
+}
+function addRead(copy){
+  if(!draft || working || state?.busy)return;
+  let section=archiveBlock();
+  if(!section){
+    const before=draft.design.blockOrder.includes('faq')?'faq':null;
+    section=insertSection(draft,'archive',before);
+    if(!section){failure(new Error('Free a page block before adding Past reads.'));return;}
+    section.anchor=sectionAnchors(draft.sections).get(section.id);
+  }
+  const count=section.books.length;
+  const book=addPastBook(draft,section,copy);
+  if(copy && count!==section.books.length && !book.coverImage && currentBookCover()){
+    Object.assign(book,{coverImage:currentBookCover(),coverWidth:773,coverHeight:1200});
+  }
+  changed();renderSections();showSurface('edit');openPastBook(book);canvas.select(section.id);
+  const card=document.getElementById('past-'+book.id);
+  card.querySelector(copy?'input[type=url]':'input[data-past-title]').focus();
+  $('#past-status').textContent=count===section.books.length?'This book is already in Past reads.':copy?'Copied. Check the month and paste the Patreon link.':'Add the title, month, Patreon link and cover.';
+}
+for(const button of document.querySelectorAll('[data-copy-book]'))button.addEventListener('click',()=>addRead(true));
+$('#add-past-book').addEventListener('click',()=>addRead(false));
+$('#past-settings').addEventListener('click',()=>{const section=archiveBlock();if(section)selectSection(section.id,'heading',{focus:true});});
+$('#tab-past').addEventListener('click',()=>{
+  const section=archiveBlock();
+  if(section){showSurface('edit');canvas.select(section.id);}
+});
+function renderArchive(){
+  const section=archiveBlock();
+  $('#past-settings').hidden=!section;
+  renderPastBooks($('#past-books'),draft,{
+    change:()=>changed(),
+    upload:(file,book)=>operation(async()=>{Object.assign(book,await uploadCover(file));changed();}),
+    format:book=>{showSurface('edit');canvas.editField(section.id,bookTitleField(book));},
+    show:()=>{section.visible=true;changed();renderSections();canvas.select(section.id);},
+    remove:book=>{
+      section.books=section.books.filter(item=>item!==book);
+      changed();renderArchive();$('#past-status').textContent='Book removed. Choose Undo to bring it back.';
+    }
+  });
 }
 function renderSections(){
   if(!draft)return;
+  renderArchive();
   const open=new Set([...$('#sections').querySelectorAll('details[open]')].map(node=>node.dataset.sectionId));
   $('#sections').replaceChildren();$('#page-order').replaceChildren();
   const byId=new Map(draft.sections.map(section=>[section.id,section]));
@@ -452,22 +513,27 @@ function renderSections(){
       textField('imageAlt','Describe the image','textarea',300);textField('caption','Caption (optional)','input',300);textField('sourceUrl','Image source link (optional)','input',1000);
       for(const [key,label] of [['imageLayout','Image placement'],['imageRatio','Image proportions']])fields.append(selectControl('',label,SECTION_OPTIONS[key],section[key] || (key==='imageLayout'?'left':'auto'),value=>{section[key]=value;changed();}));
     }
-    const buttons=element('fieldset');buttons.className='button-fields';buttons.append(element('legend',section.type==='button'?'Button':'Button (optional)'));
-    for(const [key,label,max] of [['buttonLabel','Button label',70],['buttonUrl','Button link',2000]]){
-      const wrapper=element('label',label);const input=element('input');input.value=section[key] || '';input.maxLength=max;input.dataset.sectionField=key;
-      if(key==='buttonUrl')input.placeholder='https://… or mailto:…';
-      input.addEventListener('input',()=>{section[key]=input.value;changed();});wrapper.append(input);buttons.append(wrapper);
+    if(section.type==='archive'){
+      const manage=element('button','Edit past books');manage.type='button';
+      manage.addEventListener('click',()=>$('#tab-past').click());fields.append(manage);
+    }else{
+      const buttons=element('fieldset');buttons.className='button-fields';buttons.append(element('legend',section.type==='button'?'Button':'Button (optional)'));
+      for(const [key,label,max] of [['buttonLabel','Button label',70],['buttonUrl','Button link',2000]]){
+        const wrapper=element('label',label);const input=element('input');input.value=section[key] || '';input.maxLength=max;input.dataset.sectionField=key;
+        if(key==='buttonUrl')input.placeholder='https://… or mailto:…';
+        input.addEventListener('input',()=>{section[key]=input.value;changed();});wrapper.append(input);buttons.append(wrapper);
+      }
+      buttons.append(selectControl('','Button appearance',SECTION_OPTIONS.buttonKind,section.buttonKind || 'primary',value=>{section.buttonKind=value;changed();}));fields.append(buttons);
     }
-    buttons.append(selectControl('','Button appearance',SECTION_OPTIONS.buttonKind,section.buttonKind || 'primary',value=>{section.buttonKind=value;changed();}));fields.append(buttons);
     const appearance=element('div');appearance.className='design-controls';
     for(const [key,label] of [['width','Block width'],['align','Alignment'],['tone','Background'],['divider','Separator above'],...(section.type==='text'?[['layout','Text layout']]:[])])appearance.append(selectControl('',label,SECTION_OPTIONS[key],section[key],value=>{section[key]=value;changed();}));
     fields.append(appearance);
     fields.append(element('small','Separator above: Show line adds a horizontal divider; No line removes it. Automatic keeps grouped sections together and separates the next section after the FAQs.'));
     const controls2=element('div');controls2.className='section-controls';
     const visibility=element('label');const checkbox=element('input');checkbox.type='checkbox';checkbox.checked=section.visible;
-    checkbox.addEventListener('change',()=>{section.visible=checkbox.checked;changed();name.textContent=(section.heading || SECTION_TYPES[section.type])+(section.visible?'':' (hidden)');});visibility.append(checkbox,document.createTextNode('Show on page'));controls2.append(visibility);
+    checkbox.addEventListener('change',()=>{section.visible=checkbox.checked;changed();if(section.type==='archive')renderArchive();name.textContent=(section.heading || SECTION_TYPES[section.type])+(section.visible?'':' (hidden)');});visibility.append(checkbox,document.createTextNode('Show on page'));controls2.append(visibility);
     const duplicate=element('button','Duplicate');duplicate.type='button';duplicate.disabled=draft.sections.length>=MAX_SECTIONS;
-    duplicate.addEventListener('click',()=>duplicateSection(id));controls2.append(duplicate);
+    duplicate.addEventListener('click',()=>duplicateSection(id));if(section.type!=='archive')controls2.append(duplicate);
     const remove=element('button','Remove');remove.type='button';remove.addEventListener('click',()=>removeSection(id));controls2.append(remove);fields.append(controls2);wrapper.append(fields);$('#sections').append(wrapper);
   }
   for(const button of $('#add-block-controls').querySelectorAll('button'))button.disabled=draft.sections.length>=MAX_SECTIONS;

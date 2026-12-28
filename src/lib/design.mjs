@@ -34,7 +34,7 @@ export const SECTION_OPTIONS = {
   imageRatio:{auto:'Original proportions',landscape:'Landscape crop',square:'Square crop',portrait:'Portrait crop'},
   buttonKind:{primary:'Filled',outline:'Outline',text:'Text link'},
 };
-export const SECTION_TYPES = {text:'Text',image:'Image and text',video:'YouTube video',button:'Button',faq:'Question and answer',quote:'Quote'};
+export const SECTION_TYPES = {text:'Text',image:'Image and text',video:'YouTube video',button:'Button',faq:'Question and answer',quote:'Quote',archive:'Past reads'};
 export const MAX_SECTIONS = 24;
 
 export function youtubeVideoId(value) {
@@ -73,12 +73,18 @@ const DEFAULT_MENU_LABELS={'meet-ruslitiki':'','how-the-club-works':'How it work
 export function navigationLabel(section) {
   return (section.navLabel??DEFAULT_MENU_LABELS[section.id]??'').trim();
 }
+export function sectionVisible(section) {
+  return section?.visible && (section.type!=='archive' || section.books.some(book=>book.visible));
+}
+export function visibleArchive(content) {
+  return normalizedSections(content.sections).find(section=>section.type==='archive' && sectionVisible(section));
+}
 export function pageNavigation(content) {
   const sections=new Map(normalizedSections(content.sections).map(section=>[section.id,section]));
   const anchors=publicSectionAnchors([...sections.values()]);
   const clubVideo=hasHowItWorksVideoBookmark([...sections.values()]);
   const labels=labelsFor(content);
-  const visibleOrder=designFor(content).blockOrder.filter(id=>id==='opening' || sections.get(id)?.visible);
+  const visibleOrder=designFor(content).blockOrder.filter(id=>id==='opening' || sectionVisible(sections.get(id)));
   return visibleOrder.flatMap(id=>{
     if(id==='opening')return [{id:'first-book-title',label:labels.firstBookNav,blockId:'labels',field:'firstBookNav'}];
     const section=sections.get(id);
@@ -148,7 +154,7 @@ export function groupedSections(content) {
   const sections=new Map(normalizedSections(content.sections).map(section=>[section.id,section]));
   const groups=[];
   for(const id of designFor(content).blockOrder){
-    if(id!=='opening' && !sections.get(id)?.visible)continue;
+    if(id!=='opening' && !sectionVisible(sections.get(id)))continue;
     const previous=groups.at(-1);
     if(sections.get(id)?.type==='faq' && previous?.[0]==='faq' && sections.get('faq')?.type==='text')previous.push(id);
     else groups.push([id]);

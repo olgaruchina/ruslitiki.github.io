@@ -2,13 +2,31 @@ import assert from 'node:assert/strict';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { readContent, ctaFor } from '../src/lib/content.mjs';
-import {youtubeVideoId} from '../src/lib/design.mjs';
+import {visibleArchive,youtubeVideoId} from '../src/lib/design.mjs';
+import {HOME_BOOK_LIMIT,pastBooks} from '../src/lib/past-reads.mjs';
 import {renderLlms} from '../src/lib/llms.mjs';
 const root=path.resolve(process.argv[2] || 'dist');
 const content=readContent();
 const home=await fs.readFile(path.join(root,'index.html'),'utf8');
 const privacy=await fs.readFile(path.join(root,'privacy/index.html'),'utf8');
 const llms=await fs.readFile(path.join(root,'llms.txt'),'utf8');
+const sitemap=await fs.readFile(path.join(root,'sitemap.xml'),'utf8');
+const archive=visibleArchive(content);
+const archiveFile=path.join(root,'past-reads/index.html');
+const pages=[home,privacy];
+assert.equal(sitemap.includes('https://www.ruslitiki.com/past-reads/'),!!archive,'The sitemap must follow archive visibility.');
+assert.equal(await fs.access(archiveFile).then(()=>true,()=>false),!!archive,'Only a visible, populated archive should have a page.');
+if(archive){
+  const full=await fs.readFile(archiveFile,'utf8');
+  pages.push(full);
+  const books=pastBooks(archive);
+  const bookMonths=html=>Array.from(html.matchAll(/<time datetime="(\d{4}-\d{2})"/g),match=>match[1]);
+  assert.deepEqual(bookMonths(home),books.slice(0,HOME_BOOK_LIMIT).map(book=>book.month));
+  assert.deepEqual(bookMonths(full),books.map(book=>book.month));
+  assert.equal(home.includes('href="/past-reads/"'),books.length>HOME_BOOK_LIMIT,'The full archive link should appear when older books exist.');
+  assert.equal((full.match(/<h1(?:\s|>)/g)||[]).length,1,'The archive needs a single page heading.');
+  assert.ok(full.includes('rel="canonical" href="https://www.ruslitiki.com/past-reads/"'));
+}
 assert.equal(llms,renderLlms(content,'https://www.ruslitiki.com/'),'The AI overview must match the content being published.');
 assert.ok(home.includes('rel="describedby" href="/llms.txt"'),'The AI overview discovery link is missing.');
 for(const [,id] of llms.matchAll(/https:\/\/www\.ruslitiki\.com\/#([a-z][a-z0-9-]*)/g)){
@@ -43,7 +61,7 @@ const frames=[...home.matchAll(/<iframe\b([^>]*)>/g)];
 assert.equal(frames.length,videos.length,'Only configured visible videos may render a player.');
 for(const section of videos)assert.ok(home.includes(`https://www.youtube-nocookie.com/embed/${youtubeVideoId(section.videoUrl)}`),'Video must use the approved embed source.');
 for(const [attributes] of frames)assert.ok(attributes.includes('loading="lazy"') && attributes.includes('referrerpolicy="strict-origin-when-cross-origin"'),'Video must load lazily and retain its referring origin.');
-for(const html of [home,privacy]){
+for(const html of pages){
   for(const [tag,href] of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"[^>]*>/g)){
     if(href.startsWith('#') || href==='/' || href.startsWith('mailto:'))assert.ok(!tag.includes('target="_blank"'),'Page navigation must stay in the current tab.');
     else assert.ok(tag.includes('target="_blank"') && tag.includes('rel="noopener"'),`Link must open separately: ${href}`);

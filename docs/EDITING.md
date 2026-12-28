@@ -21,7 +21,18 @@ After setup, **Publish website** sends your reviewed page to GitHub, and GitHub 
 
 **Images:** use a PNG, JPEG or WebP under 2 MB. New uploads stay in the editor's private working area. Only the selected logo and images in visible blocks are copied from that private area into the reviewed release. Previously published images may remain in the site's image library. Use the original wordmark button to return to the existing branding.
 
-**Book illustration:** under **First book**, use **Show the Eugene Onegin illustration** to show or hide the historical garden scene. Edit its caption and credit directly on the page or in **Labels & menu**; its image description is also in that panel. Keep the artist credit accurate. Changing the book title or author hides this Onegin-specific artwork automatically.
+## Adding a past read
+
+1. Before replacing the monthly book, choose **Monthly book** and **Copy to Past reads**. The editor copies the title, formatting, cover and reading month. The current book stays in place. To enter an older book manually, choose **Past reads** and **Add a book**.
+2. Check the title, month and year. Choose **Format title on page** to use bold or italics. You can replace the cover here without changing the monthly book.
+3. Paste the Patreon purchase link for that specific book. If the collection is still in progress, clear **Show on page** and save the draft. You can show the book once the link is ready.
+4. Update **Monthly book**, the book and menu labels in **Labels & menu**, **Join section** and **Dates & links** for the next month. Choose **Prepare preview** and check that each book opens the correct collection before you publish.
+
+The homepage shows the three most recent visible books. When a fourth book is visible, **View all past reads** opens the full list in a new tab. The editor builds both pages from the same entries and sorts them by month, newest first. Hidden books appear on neither page.
+
+Choose **Format title on page** for any book, including older ones. To check the public list, open **Saved preview** and follow **View all past reads**. Use **Page blocks** to move Past reads, change its heading or edit its menu link. Hiding every book hides the section, its menu link and the archive page.
+
+## Other settings
 
 **Background book drawings:** under **Layout & style**, turn **Background book drawings** on or off. Faint book imprints sit in the wider layout’s open spaces. Smaller screens keep the header and footer accents; the other drawings appear only where there is room. Their tint follows your page colours. See [artwork details](BOOK_IMPRINTS.md).
 

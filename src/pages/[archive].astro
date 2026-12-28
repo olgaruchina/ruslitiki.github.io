@@ -1,0 +1,58 @@
+---
+import Page from '../layouts/Page.astro';
+import PastBookList from '../components/PastBookList.astro';
+import RichText from '../components/RichText.astro';
+import { readContent } from '../lib/content.mjs';
+import { visibleArchive } from '../lib/design.mjs';
+import { pastBooks } from '../lib/past-reads.mjs';
+import { labelsFor } from '../lib/labels.mjs';
+
+export function getStaticPaths(){
+  const content=readContent();
+  const section=visibleArchive(content);
+  return section ? [{params:{archive:'past-reads'},props:{content,section}}] : [];
+}
+
+const {content,section}=Astro.props;
+const labels=labelsFor(content);
+const rich={content,id:section.id};
+const books=pastBooks(section);
+const years=[...new Set(books.map(book=>book.month.slice(0,4)))];
+---
+<Page title={`${section.heading} | ${content.brand}`} description={section.body || content.description} content={content} path="/past-reads/">
+  <div class="archive-page">
+    <header>
+      <a class="back-link" href="/"><span aria-hidden="true">←</span> <RichText content={content} id="labels" field="homeNav" value={labels.homeNav} /></a>
+      <a href="/" class:list={['wordmark', {'wordmark-original': content.logoPresentation === 'original-banner'}]}>
+        <img src={content.logo} alt={content.brand} width="2500" height="1000" />
+      </a>
+    </header>
+    <main id="main">
+      <RichText {...rich} as="h1" field="heading" value={section.heading} />
+      {section.body && <RichText {...rich} as="div" field="body" value={section.body} mode="block" class="block-copy" />}
+      {years.length>1 && books.length>6 && <nav aria-label="Jump to a year">
+        {years.map(year=><a href={'#year-'+year}>{year}</a>)}
+      </nav>}
+      <PastBookList {content} {section} {books} fullArchive />
+    </main>
+  </div>
+</Page>
+
+<style>
+  .archive-page {max-width:min(var(--page-width),72rem);margin:auto;padding:clamp(1rem,3vw,2rem) clamp(1.5rem,5vw,4rem) 4rem;overflow-wrap:anywhere}
+  header {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-bottom:1px solid var(--rule);padding-bottom:1.25rem}
+  .back-link,nav a {display:inline-flex;align-items:center;gap:.45rem;justify-self:start;color:var(--indigo);text-decoration:none;min-height:44px;font-weight:500}
+  .back-link:hover,nav a:hover {text-decoration:underline;text-underline-offset:.22em}
+  .wordmark {display:block;width:clamp(8rem,33vw,15rem);margin:0}
+  main {container-type:inline-size;text-align:center;padding-top:clamp(1.5rem,4vw,3rem)}
+  main :global(h1) {font:400 clamp(2rem,4vw,3rem)/1.2 var(--heading-font);letter-spacing:-.035em;text-wrap:balance}
+  main :global(.block-copy) {max-width:55ch;margin:1rem auto 0;font:400 var(--copy-size)/1.6 var(--body-font);text-wrap:pretty}
+  nav {display:flex;flex-wrap:wrap;gap:0 1.25rem;justify-content:center;margin-top:1rem}
+  main :global(.past-books) {margin-top:clamp(2rem,5vw,3.5rem)}
+  nav + :global(.past-books) {margin-top:1.5rem}
+  @media(max-width:35rem){
+    main {text-align:left}
+    nav {justify-content:flex-start}
+    .back-link {font-size:.9rem}
+  }
+</style>

@@ -23,6 +23,7 @@
         <button role="tab" aria-selected="true" aria-controls="panel-home" id="tab-home" data-tab="home">Introduction</button>
         <button role="tab" aria-selected="false" aria-controls="panel-design" id="tab-design" data-tab="design" tabindex="-1">Layout &amp; style</button>
         <button role="tab" aria-selected="false" aria-controls="panel-book" id="tab-book" data-tab="book" tabindex="-1">Monthly book</button>
+        <button role="tab" aria-selected="false" aria-controls="panel-past" id="tab-past" data-tab="past" tabindex="-1">Past reads</button>
         <button role="tab" aria-selected="false" aria-controls="panel-signup" id="tab-signup" data-tab="signup" tabindex="-1">Join section</button>
         <button role="tab" aria-selected="false" aria-controls="panel-details" id="tab-details" data-tab="details" tabindex="-1">Dates & links</button>
         <button role="tab" aria-selected="false" aria-controls="panel-sections" id="tab-sections" data-tab="sections" tabindex="-1">Page blocks</button>
@@ -46,6 +47,8 @@
           <button id="reset-design" type="button">Reset page style</button><p class="panel-help reset-help">Restore the original style. Your text, images and block order stay in place. Undo is available.</p>
         </div>
         <div role="tabpanel" id="panel-book" aria-labelledby="tab-book" hidden>
+          <button type="button" data-copy-book>Copy to Past reads</button>
+          <p class="panel-help">Keep a copy of this book before you change it for next month.</p>
           <label>Book title<input name="book.title" maxlength="120" required></label>
           <label>Author<input name="book.author" maxlength="100" required></label>
           <label>A short invitation to this book<textarea name="book.note" rows="5" maxlength="300" required></textarea></label>
@@ -53,6 +56,16 @@
           <button type="button" data-edit-opening-field="book.description">Edit description with formatting</button>
           <fieldset class="logo-field"><legend>Book cover</legend><p id="book-cover-description">Choose a cover for the current book.</p><img id="book-cover-preview" class="book-cover-preview" alt="Selected book cover" hidden><label class="file-label">Choose a book cover<input id="book-cover-upload" type="file" accept="image/png,image/jpeg,image/webp"></label><small>PNG, JPEG or WebP, up to 2 MB. The complete cover is shown without cropping.</small><button id="remove-book-cover" class="text-button" type="button">Hide book image</button><p id="book-cover-status" role="status"></p></fieldset>
           <label class="artwork-toggle"><input name="book.showArtwork" type="checkbox"> Show book image<small>Changing the book title does not change an uploaded cover. Choose a new cover for each book.</small></label>
+        </div>
+        <div role="tabpanel" id="panel-past" aria-labelledby="tab-past" hidden>
+          <div class="past-actions">
+            <button type="button" class="primary" data-copy-book>Copy monthly book</button>
+            <button type="button" id="add-past-book">Add a book</button>
+          </div>
+          <p class="panel-help">The homepage shows the three most recent books. When you show a fourth, a link to the full archive appears automatically. Copying a book leaves the monthly book in place.</p>
+          <p id="past-status" role="status"></p>
+          <div id="past-books"></div>
+          <button type="button" class="text-button" id="past-settings">Edit section text, menu and layout</button>
         </div>
         <div role="tabpanel" id="panel-signup" aria-labelledby="tab-signup" hidden>
           <p class="panel-help">Visitors see this section after the book on phones. Describe what members receive before the price, date and join button.</p>

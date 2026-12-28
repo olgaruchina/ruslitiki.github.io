@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { validateDesign, SECTION_OPTIONS, SECTION_TYPES, MAX_SECTIONS, normalizedSections, safeButtonUrl, youtubeVideoId } from './design.mjs';
 import { LABEL_FIELDS, labelsFor } from './labels.mjs';
 import { validateSectionAnchors } from './anchors.mjs';
+import { purchaseLink, validMonth } from './past-reads.mjs';
 
 export const LIMITS = { heading: 100, description: 180, introduction: 400, bookNote: 300, membershipPrice: 80 };
 const own = (o, key) => Object.hasOwn(o, key);
@@ -77,7 +78,7 @@ export function validateContent(data, {draft = false} = {}) {
   if (!Array.isArray(data.sections) || data.sections.length > MAX_SECTIONS) errors.push(`Use at most ${MAX_SECTIONS} additional sections.`);
   else data.sections.forEach((section, i) => {
     const label = `Section ${i+1}`;
-    if (!keys(section, ['id','anchor','type','heading','body','lead','visible','width','align','tone','layout','divider','imageLayout','imageRatio','image','imageAlt','imageWidth','imageHeight','caption','sourceUrl','attribution','buttonLabel','buttonUrl','buttonKind','videoUrl','navLabel'], label)) return;
+    if (!keys(section, ['id','anchor','type','heading','body','lead','visible','width','align','tone','layout','divider','imageLayout','imageRatio','image','imageAlt','imageWidth','imageHeight','caption','sourceUrl','attribution','buttonLabel','buttonUrl','buttonKind','videoUrl','navLabel',...(section?.type==='archive'?['books']:[])], label)) return;
     const mustComplete=!draft && section.visible===true;
     const emptyImageBlock=section.type==='image' && section.image==='' && [section.heading,section.body,section.imageAlt,section.caption??'',section.buttonLabel??'',section.buttonUrl??'',section.sourceUrl??''].every(value=>typeof value==='string' && !value.trim());
     if(mustComplete && emptyImageBlock)errors.push(`${label}: this Image and text block is empty. Complete it, hide it, or remove it before publishing.`);
@@ -87,9 +88,30 @@ export function validateContent(data, {draft = false} = {}) {
     if(own(section,'navLabel'))string(section.navLabel,`${label} menu label`,32,false);
     string(section.heading, `${label} heading`, 150, required && section.type!=='button');
     if(own(section,'lead'))string(section.lead,`${label} lead`,150,false);
-    string(section.body, `${label} text`, 1400, required && !['text','image','video','button'].includes(section.type));
+    string(section.body, `${label} text`, 1400, required && !['text','image','video','button','archive'].includes(section.type));
     if (typeof section.visible !== 'boolean') errors.push(`${label}: visibility must be on or off.`);
     for(const [key,choices] of Object.entries(SECTION_OPTIONS))if(own(section,key) && (typeof section[key]!=='string' || !Object.hasOwn(choices,section[key])))errors.push(`${label}: choose a supported ${key}.`);
+    if(section.type==='archive'){
+      if(!Array.isArray(section.books)){errors.push('Past reads: expected a list of books.');return;}
+      const ids=new Set();
+      section.books.forEach((book,index)=>{
+        const name='Past read '+(index+1);
+        if(!keys(book,['id','title','month','coverImage','coverWidth','coverHeight','patreonUrl','visible'],name))return;
+        if(typeof book.id!=='string' || !/^b[a-z0-9]{1,40}$/.test(book.id) || ids.has(book.id))errors.push(name+': invalid or duplicate book identifier.');
+        ids.add(book.id);
+        if(typeof book.visible!=='boolean')errors.push(name+': visibility must be on or off.');
+        const show=mustComplete && book.visible;
+        string(book.title,name+' title',120,show);
+        if((show || book.month!=='') && !validMonth(book.month))errors.push(name+': choose the month and year.');
+        if(book.coverImage===''){
+          if(show)errors.push(name+': choose a cover or hide this book.');
+        }else if(typeof book.coverImage!=='string' || !/^\/images\/[a-zA-Z0-9_-]+\.(png|jpe?g|webp)$/.test(book.coverImage)){
+          errors.push(name+': upload a PNG, JPEG or WebP cover.');
+        }
+        if([book.coverWidth,book.coverHeight].some(n=>!Number.isInteger(n) || n<(book.coverImage?1:0) || n>12000))errors.push(name+': choose a cover up to 12,000 pixels on each side.');
+        if((show || book.patreonUrl!=='') && !purchaseLink(book.patreonUrl))errors.push(name+': paste the Patreon collection or product link for this book.');
+      });
+    }
     if(section.type==='image'){
       const emptyImage=section.image==='';
       if(emptyImage){if(required)errors.push(`${label}: choose an image for this Image and text block, or hide it before publishing.`);}
@@ -116,6 +138,7 @@ export function validateContent(data, {draft = false} = {}) {
   if(Array.isArray(data.sections) && data.sections.every(record)){
     const ids=normalizedSections(data.sections).map(section=>section.id);
     if(new Set(ids).size!==ids.length)errors.push('Each content block needs a unique identifier.');
+    if(data.sections.filter(section=>section.type==='archive').length>1)errors.push('Add books to the existing Past reads section.');
     errors.push(...validateSectionAnchors(normalizedSections(data.sections)));
     errors.push(...validateDesign(data));
   }
@@ -128,7 +151,14 @@ export function validateContent(data, {draft = false} = {}) {
 }
 
 export function selectedImagePaths(data) {
-  return [...new Set([data.logo,...(data.book.coverImage ? [data.book.coverImage] : []),...data.sections.filter(section=>section.type==='image' && section.visible && section.image).map(section=>section.image)])];
+  const images=new Set([data.logo]);
+  if(data.book.coverImage)images.add(data.book.coverImage);
+  for(const section of data.sections){
+    if(!section.visible)continue;
+    if(section.type==='image' && section.image)images.add(section.image);
+    if(section.type==='archive')for(const book of section.books)if(book.visible && book.coverImage)images.add(book.coverImage);
+  }
+  return [...images];
 }
 
 export function bookCoverFor(book) {

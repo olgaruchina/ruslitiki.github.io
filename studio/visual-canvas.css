@@ -12,3 +12,26 @@ dialog>div{flex-wrap:wrap}
   dialog>div>button{flex:1 1 100%}
 }
 @media(pointer:coarse){.canvas-palette button,.view-controls button,.tabs button,.section-controls button,.order-actions button,#undo,#redo{min-height:44px}}
+
+.past-actions,.past-month{display:flex;gap:.6rem}
+.past-actions{flex-wrap:wrap;margin-bottom:.75rem}
+.past-actions button{font-size:.9rem;flex:auto;padding:.55rem .7rem}
+.past-month label{min-width:0;flex:1.5}
+.past-month label:last-child{flex:1}
+.past-month select{padding-inline:.45rem}
+#past-status:not(:empty){font-size:.9rem;color:var(--indigo);margin-bottom:.8rem}
+.past-entry{border-top:1px solid var(--border);padding-bottom:.25rem}
+.past-entry summary{display:flex;align-items:center;gap:.85rem;cursor:pointer;padding:.85rem 0;list-style:none}
+.past-entry summary::-webkit-details-marker{display:none}
+.past-entry summary::after{content:'+';margin-left:auto;color:var(--indigo);font-size:1.3rem}
+.past-entry[open] summary::after{content:'−'}
+.past-entry summary span{min-width:0;overflow-wrap:anywhere}
+.past-entry summary img{width:40px;height:60px;object-fit:contain}
+.past-entry summary small{display:block;margin-top:.15rem}
+.past-entry label{font-size:.92rem;margin-bottom:.85rem}
+.past-entry .past-title{margin:0}
+.past-entry input[type=file]{font-size:.875rem;padding:.5rem}
+.past-entry [aria-invalid=true]{border-color:#b04c42}
+.past-entry .text-button[hidden]+.past-month{margin-top:.8rem}
+.past-entry .section-controls{justify-content:space-between}
+.past-entry .section-controls label{margin:0}

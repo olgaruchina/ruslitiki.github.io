@@ -1,0 +1,53 @@
+---
+import RichText from './RichText.astro';
+import { labelsFor } from '../lib/labels.mjs';
+import { bookTitleField, monthLabel, purchaseLink } from '../lib/past-reads.mjs';
+
+const {content,section,books,visualEditing=false,fullArchive=false}=Astro.props;
+const labels=labelsFor(content);
+const rich={content,id:section.id,visualEditing};
+---
+<ul class:list={["past-books",{"full-archive":fullArchive}]} role="list">
+  {books.map((book,index)=>{
+    const url=purchaseLink(book.patreonUrl);
+    const month=monthLabel(book.month);
+    const year=book.month.slice(0,4);
+    const firstOfYear=fullArchive && year!==books[index-1]?.month.slice(0,4);
+    return <li class="past-book" id={firstOfYear?'year-'+year:undefined} data-edit-book={visualEditing ? book.id : undefined}>
+      <div class="past-cover">
+        {book.coverImage ? <img src={book.coverImage} width={book.coverWidth} height={book.coverHeight} loading="lazy" decoding="async" alt="" /> : visualEditing && <span>Choose a cover</span>}
+      </div>
+      <div class="past-details">
+        <RichText {...rich} as={fullArchive?'h2':'h3'} field={bookTitleField(book)} value={book.title} data-placeholder="Book title" />
+        <time datetime={book.month || undefined}>{month || 'Choose a month'}</time>
+        {url ? <a href={url} target="_blank" rel="noopener" title={labels.opensNewTab} aria-label={labels.pastReadCta+' · '+book.title+', '+month}>
+          <RichText content={content} visualEditing={visualEditing} id="labels" field="pastReadCta" value={labels.pastReadCta} /><span aria-hidden="true">↗</span>
+        </a> : visualEditing && <span class="past-link-placeholder">Add Patreon link</span>}
+      </div>
+    </li>;
+  })}
+</ul>
+
+<style>
+  .past-books {list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.25rem 1.25rem}
+  .full-archive {grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:2.5rem 1.5rem}
+  .past-book {scroll-margin-top:2rem;min-width:0;position:relative;text-align:center;overflow-wrap:anywhere;display:flex;flex-direction:column}
+  .past-details {flex:1;display:flex;flex-direction:column;align-items:center}
+  .past-cover {height:clamp(9rem,19cqi,12rem);display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;margin-bottom:1rem}
+  .past-cover img {display:block;width:100%;height:100%;min-height:0;object-fit:contain}
+  .past-details :global(:is(h2,h3)) {flex:1;align-content:center;margin:0;text-wrap:balance;font:400 1.2rem/1.35 var(--heading-font);letter-spacing:-.015em}
+  .past-details time {display:block;margin-top:.35rem;font:400 .9rem/1.5 var(--body-font);color:var(--muted-ink)}
+  .past-details a,.past-link-placeholder {display:inline-flex;align-items:center;gap:.35rem;min-height:44px;font:500 .94rem/1.35 var(--body-font);color:var(--indigo);text-decoration:none}
+  .past-details a :global(span:first-child) {text-decoration:underline;text-underline-offset:.22em;text-decoration-thickness:1px}
+  .past-details a:hover :global(span:first-child) {text-decoration-thickness:2px}
+  .past-book:not([data-edit-book]) a::after {content:"";position:absolute;inset:0}
+  .past-book[data-edit-book] :is(.past-cover,time,.past-link-placeholder) {cursor:pointer}
+  :global(.block-tone-accent) .past-details :is(time,a) {color:inherit}
+  @container(max-width:35rem) {
+    .past-books {grid-template-columns:1fr;gap:1.5rem}
+    .past-book {display:grid;grid-template-columns:min(28%,5.5rem) minmax(0,1fr);gap:1.15rem;align-items:center;text-align:left}
+    .past-cover {width:100%;height:auto;aspect-ratio:2/3;margin:0}
+    .past-details {display:block}
+    .past-details :global(:is(h2,h3)) {font-size:1.125rem}
+  }
+</style>

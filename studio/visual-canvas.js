@@ -11,6 +11,10 @@ export class VisualCanvas {
       if(data.type==='rendered' && Number.isSafeInteger(data.sequence) && data.sequence>=this.rendered && data.sequence<=c.sequence){
         this.rendered=data.sequence;this.renderedGeneration=Math.max(this.renderedGeneration,data.generation || 0);this.status.textContent='Click text to edit. Select a section to move it or add more.';
         this.post('invalidate',{generation:this.generation});this.post('lock',{locked:this.editingBlocked});
+        if(!this.editingBlocked && this.pendingSelection){
+          const {id,field}=this.pendingSelection;
+          this.select(id,field);
+        }
         if(data.sequence<c.sequence)this.post('refresh',{url:c.url,sequence:c.sequence,generation:c.generation});
         return;
       }
@@ -44,8 +48,13 @@ export class VisualCanvas {
     }catch(error){this.status.textContent='Canvas: '+error.message;}
     finally{this.sending=false;if(this.pending && !this.deferred)this.timer=setTimeout(()=>this.sendDraft(),180);}
   }
-  select(id){this.post('select',{id});}
-  editField(id,field){this.post('edit-field',{id,field});}
+  select(id,field){
+    if(this.editingBlocked){this.pendingSelection={id,field};return;}
+    this.pendingSelection=null;
+    if(field)this.post('edit-field',{id,field});
+    else this.post('select',{id});
+  }
+  editField(id,field){this.select(id,field);}
   setLocked(locked){this.locked=locked;this.post('lock',{locked:this.editingBlocked});}
   flush(){
     if(!this.rendered)return Promise.resolve();
